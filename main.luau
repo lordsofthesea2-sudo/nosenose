@@ -16,6 +16,7 @@ local CONFIG = {
     FOV_TRANSPARENCY = 0.85,
     FOV_FILLED = false,
     START_ENABLED = false,
+    TOUCH_CONTROLS = true,
     BACKGROUND_FILE = "lasquintilizas.jpg",
     BACKGROUND_DATA = "",
 }
@@ -44,6 +45,9 @@ local state = {
 local connections = {}
 local destroyed = false
 local holding = false
+local touchHolding = false
+local holdInput
+local toggleButton, holdButton
 local circle, gui, frame, stroke, background
 local lastWarning = -math.huge
 local backgroundAsset
@@ -175,6 +179,49 @@ local function createGui()
         title.Parent = image
         background = image
     end
+    if UserInputService.TouchEnabled and CONFIG.TOUCH_CONTROLS then
+        local function button(name, text, offset)
+            local control = Instance.new("TextButton")
+            control.Name = name
+            control.AnchorPoint = Vector2.new(0.5, 0)
+            control.Position = UDim2.new(0.5, offset, 0, 58)
+            control.Size = UDim2.fromOffset(154, 44)
+            control.BackgroundColor3 = Color3.fromRGB(34, 26, 44)
+            control.BackgroundTransparency = 0.1
+            control.BorderSizePixel = 0
+            control.TextColor3 = Color3.new(1, 1, 1)
+            control.Font = Enum.Font.GothamBold
+            control.TextSize = 15
+            control.Text = text
+            control.ZIndex = 10
+            control.Parent = screen
+            local rounding = Instance.new("UICorner")
+            rounding.CornerRadius = UDim.new(0, 12)
+            rounding.Parent = control
+            return control
+        end
+        toggleButton = button("ToggleAim", "Aimbot: OFF", 0)
+        holdButton = button("HoldAim", "Mantener apuntado", 82)
+        holdButton.Visible = false
+        connections[#connections + 1] = toggleButton.Activated:Connect(function()
+            if not destroyed then
+                state.Enabled = not state.Enabled
+            end
+        end)
+        connections[#connections + 1] = holdButton.InputBegan:Connect(function(input)
+            if not destroyed and not holdInput
+                and input.UserInputType == Enum.UserInputType.Touch then
+                holdInput = input
+                touchHolding = true
+            end
+        end)
+        connections[#connections + 1] = holdButton.InputEnded:Connect(function(input)
+            if input == holdInput then
+                holdInput = nil
+                touchHolding = false
+            end
+        end)
+    end
     screen.Parent = playerGui
     gui, frame, stroke = screen, ring, outline
 end
@@ -202,6 +249,19 @@ end
 
 local function updateCircle(center, visible, radius)
     createGui()
+    if toggleButton and holdButton then
+        local isHold = CONFIG.AIM_MODE == "Hold"
+        local text = state.Enabled and "Aimbot: ON" or "Aimbot: OFF"
+        if toggleButton.Text ~= text then
+            toggleButton.Text = text
+        end
+        toggleButton.Position = UDim2.new(0.5, isHold and -82 or 0, 0, 58)
+        holdButton.Visible = isHold and state.Enabled == true
+        if not holdButton.Visible then
+            touchHolding = false
+            holdInput = nil
+        end
+    end
     if background then
         background.Visible = visible
     end
@@ -372,6 +432,8 @@ function state.Destroy()
     state.Enabled = false
     state.Active = false
     holding = false
+    touchHolding = false
+    holdInput = nil
     for _, connection in ipairs(connections) do
         connection:Disconnect()
     end
@@ -380,6 +442,7 @@ function state.Destroy()
     if gui then
         gui:Destroy()
         gui, frame, stroke, background = nil, nil, nil, nil
+        toggleButton, holdButton = nil, nil
     end
     if environment.LasQuintillizasAimbots == state then
         environment.LasQuintillizasAimbots = nil
@@ -387,7 +450,7 @@ function state.Destroy()
 end
 
 environment.LasQuintillizasAimbots = state
-if not createDrawing() then
+if UserInputService.TouchEnabled or not createDrawing() then
     createGui()
 end
 
@@ -404,6 +467,10 @@ connections[#connections + 1] = UserInputService.InputBegan:Connect(function(inp
 end)
 
 connections[#connections + 1] = UserInputService.InputEnded:Connect(function(input, processed)
+    if input == holdInput then
+        holdInput = nil
+        touchHolding = false
+    end
     if input.KeyCode == CONFIG.HOLD_KEY then
         holding = false
     end
@@ -414,12 +481,14 @@ end)
 
 connections[#connections + 1] = UserInputService.WindowFocusReleased:Connect(function()
     holding = false
+    touchHolding = false
+    holdInput = nil
 end)
 
 local function render()
     local camera = Workspace.CurrentCamera
     local active = state.Enabled == true
-        and (CONFIG.AIM_MODE ~= "Hold" or holding)
+        and (CONFIG.AIM_MODE ~= "Hold" or holding or touchHolding)
         and UserInputService:GetFocusedTextBox() == nil
     if not camera then
         state.Active = false

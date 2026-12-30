@@ -8,4 +8,6 @@ El fondo requiere `writefile` y `getcustomasset` o `getsynasset` en el executor.
 
 RightShift activa o desactiva. La configuración está al inicio del archivo.
 
-Requiere un entorno cliente compatible con las API utilizadas; no se ha probado dentro de Roblox ni se garantiza compatibilidad con Rivals o con un executor específico.
+En dispositivos táctiles aparece un botón ON/OFF. En modo Hold también aparece el botón «Mantener apuntado». En móvil se utiliza el círculo ScreenGui para no depender de Drawing.
+
+Requiere un entorno cliente compatible con las API utilizadas; no se ha probado dentro de Roblox/Delta ni se garantiza compatibilidad con Rivals o con una versión específica del executor.
